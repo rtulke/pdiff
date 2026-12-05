@@ -93,6 +93,8 @@ Reduction of storage space within a database by recognizing already existing ima
 
  - Comparison of several images
  - Comparison of two specific images
+ - Comparison of all images in a directory including its subdirectories
+ - Selectable perceptual hash method (Average Hash, Difference Hash, pHash)
  - Support for various image formats (JPG, PNG, BMP, GIF, TIFF, WEBP, PPM)
  - Display of the percentage deviation
  - Filtering of similar images (5% or less difference)
@@ -165,7 +167,7 @@ Additional hash functions depending on the operating system and available OpenSS
 
 The parameter `-p` or `--percent` specifies the maximum difference in percent up to which an image pair is reported. The default value is 100, which means that every pair is listed, sorted by its difference. With `-p 10`, for example, only pairs that differ by at most 10% are shown; `-p 0` only shows pairs with an identical hash.
 
-The difference is the Hamming distance between the `average_hash` values of the two images. The hash is 64 bits long, so the maximum distance is 64 and the difference changes in steps of 1.5625% (1/64).
+The difference is the Hamming distance between the perceptual hashes of the two images. By default the Average Hash is used; with `-m dhash` or `-m phash` you can switch to the Difference Hash or pHash, which produce fewer false positives. The hash is 64 bits long, so the maximum distance is 64 and the difference changes in steps of 1.5625% (1/64).
 
 When comparing different images, I noticed that images that are very similar usually have a deviation of less than 5%. Therefore I added the parameter `-s` or `--similar`, which only outputs images with a calculated deviation of up to 5%. You could also use `-p 5` to get the same result.
 
@@ -242,7 +244,7 @@ Now you should be able to execute the command easily.
 ```
 pdiff --help
 
-usage: pdiff.py [-h] -i INPUT [INPUT ...] [-p PERCENT] [-s] [-o OUTPUT OUTPUT] [-T] [-t] [-N] [-H HASH] [-P] [-F] [-S]
+usage: pdiff.py [-h] -i INPUT [INPUT ...] [-p PERCENT] [-s] [-o OUTPUT OUTPUT] [-T] [-t] [-N] [-H HASH] [-P] [-F] [-r] [-m {ahash,dhash,phash}] [-S]
 
 Compare images in a directory or two specific image files using hashes.
 
@@ -261,6 +263,9 @@ options:
   -H HASH, --hash HASH  Display hash for the specified algorithm (e.g., sha256, md5, etc.)
   -P, --pixel-size      Display image dimensions in pixels (width x height) in the table
   -F, --file-size       Display file size of images in the table
+  -r, --recursive       Also compare the images in all subdirectories of the given directory
+  -m {ahash,dhash,phash}, --method {ahash,dhash,phash}
+                        Perceptual hash method: ahash (average hash, default), dhash (difference hash) or phash (DCT based hash)
   -S, --stats           Display statistics: total time, average time per comparison, and number of comparisons
 
 ``` 
@@ -314,3 +319,20 @@ Absolutely ALL
 pdiff -i static/ -p90 -t -T -N -H md5 -P -F -S -o html index.html
 ```
 
+### To include all subdirectories
+
+With `-r` the images in all subdirectories are compared as well. The images are then shown with their path below the given directory.
+
+```
+pdiff -i /path/to/image-directory -r -s
+```
+
+### To use a different hash method
+
+```
+pdiff -i /path/to/image-directory -m dhash -s
+```
+
+```
+pdiff -i image1.jpg image2.png -m phash
+```

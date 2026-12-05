@@ -8,6 +8,8 @@ The script 'pdiff' compares images based on a perceptual hash from the imagehash
 Features:
  - Comparison of multiple images
  - Comparison of two specific images
+ - Comparison of all images in a directory including its subdirectories
+ - Selectable perceptual hash method (average hash, difference hash, pHash)
  - Support for various image formats (JPG, PNG, BMP, GIF, TIFF, WEBP, PPM)
  - Display of percentage deviation
  - Filtering of similar images (5% or less difference)
@@ -41,6 +43,13 @@ import imagehash
 import concurrent.futures
 from tabulate import tabulate 
 
+# Perceptual hash methods (all produce a 64-bit hash)
+HASH_METHODS = {
+    'ahash': imagehash.average_hash,
+    'dhash': imagehash.dhash,
+    'phash': imagehash.phash,
+}
+
 # Supported image formats
 SUPPORTED_FORMATS = ['.jpg', '.jpeg', '.png', '.bmp', '.gif', '.tiff', '.webp', '.ppm']
 
@@ -72,8 +81,8 @@ def get_image_dimensions(file_path):
 # Class for comparing images
 class ImageComparator:
     # Constructor of the ImageComparator class
-    def __init__(self, input_paths, percent=100, similar=False, output_file=None, output_format=None, show_time=False, show_table=False, show_id=False, hash_algorithm=None, show_pixel_size=False, show_file_size=False, show_stats=False):
-        self.input_paths = input_paths                      # Die Pfade zu den Eingabebildern    
+    def __init__(self, input_paths, percent=100, similar=False, output_file=None, output_format=None, show_time=False, show_table=False, show_id=False, hash_algorithm=None, show_pixel_size=False, show_file_size=False, show_stats=False, hash_method='ahash', recursive=False):
+        self.input_paths = input_paths                      # The paths to the input images    
         self.percent = percent                              # Maximum difference in percent for a pair to be reported
         self.similar = similar                              # Only report similar images (5% or less difference)
         self.output_file = output_file                      # The file path for output
@@ -85,7 +94,10 @@ class ImageComparator:
         self.show_pixel_size = show_pixel_size              # Controls the display of pixel size
         self.show_file_size = show_file_size                # Controls the display of file size
         self.show_stats = show_stats                        # Controls the display of statistics
-        self.max_hash_value = 64                            # average_hash is an 8x8 hash, so the maximum Hamming distance is 64
+        self.hash_method = hash_method                      # Perceptual hash method (ahash, dhash or phash)
+        self.recursive = recursive                          # Also search subdirectories in directory mode
+        self.display_root = None                            # Set in recursive mode to show paths relative to the input directory
+        self.max_hash_value = 64                            # All hash methods use an 8x8 hash, so the maximum Hamming distance is 64
         if self.similar:                                    # -s limits the allowed difference to 5% in every mode and output
             self.percent = min(self.percent, 5)
         self.phash_cache = {}                               # Perceptual hash per image path, so every image is only hashed once
@@ -94,8 +106,14 @@ class ImageComparator:
     def calculate_phash(self, image_path):
         if image_path not in self.phash_cache:
             with Image.open(image_path) as img:             # Open image with Pillow
-                self.phash_cache[image_path] = imagehash.average_hash(img)  # Calculate the average hash for the image
+                self.phash_cache[image_path] = HASH_METHODS[self.hash_method](img)  # Calculate the hash with the selected method
         return self.phash_cache[image_path]
+
+    # Name shown for an image: the file name, or the path below the input directory in recursive mode
+    def display_name(self, image_path):
+        if self.display_root:
+            return os.path.relpath(image_path, self.display_root)
+        return os.path.basename(image_path)
 
     # Function to compare hashes
     def compare_hashes(self, hash1, hash2):
@@ -214,8 +232,8 @@ class ImageComparator:
                 row.append(index)
 
             # Add image names, extract filename, add difference in percentage (per image)
-            image1_name = os.path.basename(diff['image1'])
-            image2_name = os.path.basename(diff['image2'])
+            image1_name = self.display_name(diff['image1'])
+            image2_name = self.display_name(diff['image2'])
             
             row.extend([
                 image1_name,
@@ -286,7 +304,7 @@ class ImageComparator:
             for offset, key in enumerate(('image1', 'image2')):
                 relative_path = os.path.relpath(diff[key], report_directory).replace(os.sep, '/')
                 src = html.escape(urllib.parse.quote(relative_path), quote=True)
-                name = html.escape(os.path.basename(diff[key]))
+                name = html.escape(self.display_name(diff[key]))
                 row[name_column + offset] = f"<img src='{src}' alt='Image {offset + 1}' style='max-width: 200px; border-radius: 8px;'><br><small>{name}</small>"
 
         html_content = f"""<!DOCTYPE html>
@@ -377,7 +395,15 @@ class ImageComparator:
                 print(f"The directory '{directory}' does not exist.")
                 return 1
 
-            image_list = [os.path.join(directory, f) for f in os.listdir(directory) if os.path.isfile(os.path.join(directory, f)) and self.is_supported_image(f)]
+            if self.recursive:
+                # Walk through all subdirectories, hidden directories are left out
+                self.display_root = directory
+                image_list = []
+                for current_directory, subdirectories, files in os.walk(directory):
+                    subdirectories[:] = sorted(d for d in subdirectories if not d.startswith('.'))
+                    image_list.extend(os.path.join(current_directory, f) for f in sorted(files) if self.is_supported_image(f))
+            else:
+                image_list = [os.path.join(directory, f) for f in os.listdir(directory) if os.path.isfile(os.path.join(directory, f)) and self.is_supported_image(f)]
 
             if not image_list:
                 print(f"No supported image files found in directory '{directory}'.")
@@ -466,6 +492,8 @@ def main():
     parser.add_argument('-H', '--hash', type=str, help='Display hash for the specified algorithm (e.g., sha256, md5, etc.)')
     parser.add_argument('-P', '--pixel-size', action='store_true', help='Display image dimensions in pixels (width x height) in the table')
     parser.add_argument('-F', '--file-size', action='store_true', help='Display file size of images in the table')
+    parser.add_argument('-r', '--recursive', action='store_true', help='Also compare the images in all subdirectories of the given directory')
+    parser.add_argument('-m', '--method', type=str, choices=sorted(HASH_METHODS), default='ahash', help='Perceptual hash method: ahash (average hash, default), dhash (difference hash) or phash (DCT based hash)')
     parser.add_argument('-S', '--stats', action='store_true', help='Display statistics: total time, average time per comparison, and number of comparisons')
     args = parser.parse_args()
 
@@ -503,7 +531,9 @@ def main():
         hash_algorithm=args.hash,           # Controls the display of the hash value
         show_pixel_size=args.pixel_size,    # Controls the display of pixel size
         show_file_size=args.file_size,      # Controls the display of file size
-        show_stats=args.stats               # Controls the display of statistics
+        show_stats=args.stats,              # Controls the display of statistics
+        hash_method=args.method,            # Perceptual hash method
+        recursive=args.recursive            # Also search subdirectories
     )
     return comparator.process()
 

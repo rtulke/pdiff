@@ -96,6 +96,8 @@ Verringerung des Speicherplatzes in einer Datenbank durch Erkennung bereits vorh
 
  - Vergleich von mehreren Bildern
  - Vergleich von zwei bestimmten Bildern
+ - Vergleich aller Bilder eines Verzeichnisses einschließlich der Unterverzeichnisse
+ - Wählbares Hash-Verfahren (Average Hash, Difference Hash, pHash)
  - Unterstützung für verschiedene Bildformate (JPG, PNG, BMP, GIF, TIFF, WEBP, PPM)
  - Anzeige der prozentualen Abweichung
  - Filterung ähnlicher Bilder (5% oder weniger Unterschied)
@@ -168,7 +170,7 @@ Zusätzliche Hash-Funktionen Je nach Betriebssystem und verfügbaren OpenSSL-Bib
 
 Der Parameter `-p` oder `--percent` gibt die maximale Abweichung in Prozent an, bis zu der ein Bildpaar ausgegeben wird. Der Standardwert ist 100, das heißt, es werden alle Paare aufgelistet, sortiert nach ihrer Abweichung. Mit `-p 10` werden zum Beispiel nur Paare angezeigt, die sich um höchstens 10 % unterscheiden; `-p 0` zeigt nur Paare mit identischem Hash.
 
-Die Abweichung ist die Hamming-Distanz zwischen den `average_hash`-Werten der beiden Bilder. Der Hash ist 64 Bit lang, die maximale Distanz beträgt also 64, und die Abweichung ändert sich in Schritten von 1,5625 % (1/64).
+Die Abweichung ist die Hamming-Distanz zwischen den Wahrnehmungs-Hashes der beiden Bilder. Standardmäßig wird der Average Hash verwendet; mit `-m dhash` oder `-m phash` können Sie auf den Difference Hash oder pHash umschalten, die weniger Fehltreffer liefern. Der Hash ist 64 Bit lang, die maximale Distanz beträgt also 64, und die Abweichung ändert sich in Schritten von 1,5625 % (1/64).
 
 Beim Vergleich verschiedener Bilder habe ich festgestellt, dass Bilder, die sich sehr ähnlich sind, in der Regel eine Abweichung von weniger als 5 % aufweisen. Deshalb habe ich den Parameter `-s` bzw. `--similar` hinzugefügt, der nur Bilder ausgibt, die eine berechnete Abweichung von höchstens 5 % haben. Sie können auch `-p 5` verwenden, um das gleiche Ergebnis zu erhalten.
 
@@ -247,7 +249,7 @@ Jetzt sollten Sie den Befehl problemlos ausführen können.
 ```
 pdiff --help
 
-usage: pdiff.py [-h] -i INPUT [INPUT ...] [-p PERCENT] [-s] [-o OUTPUT OUTPUT] [-T] [-t] [-N] [-H HASH] [-P] [-F] [-S]
+usage: pdiff.py [-h] -i INPUT [INPUT ...] [-p PERCENT] [-s] [-o OUTPUT OUTPUT] [-T] [-t] [-N] [-H HASH] [-P] [-F] [-r] [-m {ahash,dhash,phash}] [-S]
 
 Compare images in a directory or two specific image files using hashes.
 
@@ -266,6 +268,9 @@ options:
   -H HASH, --hash HASH  Display hash for the specified algorithm (e.g., sha256, md5, etc.)
   -P, --pixel-size      Display image dimensions in pixels (width x height) in the table
   -F, --file-size       Display file size of images in the table
+  -r, --recursive       Also compare the images in all subdirectories of the given directory
+  -m {ahash,dhash,phash}, --method {ahash,dhash,phash}
+                        Perceptual hash method: ahash (average hash, default), dhash (difference hash) or phash (DCT based hash)
   -S, --stats           Display statistics: total time, average time per comparison, and number of comparisons
 
 ``` 
@@ -319,3 +324,20 @@ Du möchtest gerne alles mögliche anzeigen und sehen?
 pdiff -i static/ -p90 -t -T -N -H md5 -P -F -S -o html index.html
 ```
 
+### So beziehen Sie alle Unterverzeichnisse ein
+
+Mit `-r` werden auch die Bilder in allen Unterverzeichnissen verglichen. Die Bilder werden dann mit ihrem Pfad unterhalb des angegebenen Verzeichnisses angezeigt.
+
+```
+pdiff -i /pfad/zum/bild-verzeichnis -r -s
+```
+
+### So verwenden Sie ein anderes Hash-Verfahren
+
+```
+pdiff -i /pfad/zum/bild-verzeichnis -m dhash -s
+```
+
+```
+pdiff -i bild1.jpg bild2.png -m phash
+```

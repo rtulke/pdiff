@@ -206,6 +206,56 @@ class ReportTests(PdiffTestCase):
         self.assertIn("src='other/far.png'", content)
 
 
+class RecursiveTests(PdiffTestCase):
+    def setUp(self):
+        super().setUp()
+        nested = os.path.join(self.images, "sub", "deep")
+        hidden = os.path.join(self.images, ".hidden")
+        os.makedirs(nested)
+        os.makedirs(hidden)
+        save_gradient(os.path.join(nested, "a.png"), shift=1)
+        save_gradient(os.path.join(hidden, "a.png"), shift=3)
+
+    def test_subdirectories_are_ignored_by_default(self):
+        _, stdout, _ = self.run_process(input_paths=[self.images], show_stats=True)
+        self.assertIn("Total number of comparisons: 6", stdout)
+        self.assertNotIn("sub", stdout)
+
+    def test_recursive_includes_subdirectories_with_relative_names(self):
+        _, stdout, _ = self.run_process(input_paths=[self.images], recursive=True, similar=True, show_stats=True)
+        self.assertIn("Total number of comparisons: 10", stdout)  # 5 images, the hidden directory is left out
+        self.assertIn(os.path.join("sub", "deep", "a.png"), stdout)
+        self.assertNotIn(".hidden", stdout)
+
+    def test_recursive_html_report_links_nested_images(self):
+        html_file = os.path.join(self.root, "report.html")
+        self.run_process(input_paths=[self.images], recursive=True, similar=True, output_file=html_file, output_format="html")
+        with open(html_file, encoding="utf-8") as report:
+            content = report.read()
+        self.assertIn("src='images/sub/deep/a.png'", content)
+
+
+class HashMethodTests(PdiffTestCase):
+    def test_every_method_recognises_near_identical_images(self):
+        for method in pdiff.HASH_METHODS:
+            with self.subTest(method=method):
+                comparator = pdiff.ImageComparator([self.images], hash_method=method)
+                _, _, difference, _, _ = comparator.compare_images(self.image("a.png"), self.image("a_shifted.png"))
+                self.assertEqual(difference, 0.0)
+
+    def test_methods_rate_different_images_differently(self):
+        results = {}
+        for method in pdiff.HASH_METHODS:
+            comparator = pdiff.ImageComparator([self.images], hash_method=method)
+            results[method] = comparator.compare_images(self.image("a.png"), self.image("bar.png"))[2]
+        self.assertGreater(len(set(results.values())), 1)
+        self.assertTrue(all(0 < value <= 100 for value in results.values()))
+
+    def test_unknown_method_is_rejected_on_the_command_line(self):
+        result = self.run_cli("-i", self.images, "-m", "nohash")
+        self.assertEqual(result.returncode, 2)
+
+
 class HashTests(PdiffTestCase):
     def test_fixed_and_variable_length_digests(self):
         path = self.image("a.png")
