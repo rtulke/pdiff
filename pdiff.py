@@ -364,7 +364,7 @@ class ImageComparator:
         elif self.output_format == 'json':
             self.generate_json_report(all_differences)
 
-    # Process the inputs and run the image comparisons
+    # Process the inputs and run the image comparisons, returns the exit code (0 = success, 1 = error)
     def process(self):
         total_comparison_time = 0.0  # Wall-clock time of all comparisons
         num_comparisons = 0          # Number of comparisons performed
@@ -375,23 +375,23 @@ class ImageComparator:
             directory = self.input_paths[0]
             if not os.path.isdir(directory):
                 print(f"The directory '{directory}' does not exist.")
-                return
+                return 1
 
             image_list = [os.path.join(directory, f) for f in os.listdir(directory) if os.path.isfile(os.path.join(directory, f)) and self.is_supported_image(f)]
 
             if not image_list:
                 print(f"No supported image files found in directory '{directory}'.")
-                return
+                return 1
 
             if len(image_list) < 2:
                 print(f"At least two supported image files are required, but only one was found in directory '{directory}'.")
-                return
+                return 1
 
             all_differences, num_comparisons, total_comparison_time = self.compare_multiple_images(image_list)
 
             if num_comparisons == 0:
                 print(f"Fewer than two readable image files found in directory '{directory}'.")
-                return
+                return 1
 
             self.print_differences(all_differences)
             self.write_report(all_differences)
@@ -403,18 +403,18 @@ class ImageComparator:
 
             if not (self.is_supported_image(image1) and self.is_supported_image(image2)):
                 print(f"One or both of the specified files are not supported image files.")
-                return
+                return 1
 
             for image in (image1, image2):
                 if not os.path.isfile(image):
                     print(f"The file '{image}' does not exist.")
-                    return
+                    return 1
 
             try:
                 image1, image2, difference_percent, is_within_percent, comparison_time = self.compare_images(image1, image2)
             except Exception as error:  # Pillow raises various exception types for broken files
                 print(f"The images could not be compared: {error}")
-                return
+                return 1
 
             total_comparison_time = comparison_time
             num_comparisons = 1
@@ -444,11 +444,13 @@ class ImageComparator:
 
         else:
             print("Please specify either a directory or exactly two image files.")
-            return
+            return 1
 
         # Print statistics if --stats is used
         if self.show_stats:
             self.print_stats(total_comparison_time, num_comparisons)
+
+        return 0
 
 # Main function to run the script
 def main():
@@ -477,7 +479,7 @@ def main():
     # Check if the specified hash algorithm is available, if --hash is used
     if args.hash and args.hash not in hashlib.algorithms_available:
         print(f"Error: The specified hash algorithm '{args.hash}' is not available in hashlib.")
-        return
+        return 1
 
     # Check if the specified output format is supported
     output_format = None
@@ -486,7 +488,7 @@ def main():
         output_format, output_file = args.output
         if output_format not in ['html', 'csv', 'json']:
             print(f"Error: Unsupported output format '{output_format}'. Supported formats are 'html', 'csv', and 'json'.")
-            return
+            return 1
 
     # Create ImageComparator object and start the comparison process
     comparator = ImageComparator(
@@ -503,7 +505,7 @@ def main():
         show_file_size=args.file_size,      # Controls the display of file size
         show_stats=args.stats               # Controls the display of statistics
     )
-    comparator.process()
+    return comparator.process()
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
