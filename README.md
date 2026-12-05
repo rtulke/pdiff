@@ -154,11 +154,13 @@ Additional hash functions depending on the operating system and available OpenSS
 
 ## User-defined tolerance
 
-The parameter -p or --percent specifies the percentage of maximum deviation allowed for the images to still be considered “identical”. The default value is 100, which means that any deviation counts as a difference. If you do not specify it with -p value.
+The parameter `-p` or `--percent` specifies the maximum difference in percent up to which an image pair is reported. The default value is 100, which means that every pair is listed, sorted by its difference. With `-p 10`, for example, only pairs that differ by at most 10% are shown; `-p 0` only shows pairs with an identical hash.
 
-The maximum difference (max_difference) is calculated using the specified percentage. The maximum Hamming distance for the average_hash is 64 (since the hash is 64 bits long). If, for example, -p 80 is specified, this means that a difference of up to 20% of the maximum value (i.e. up to 12.8) is still considered identical.
+The difference is the Hamming distance between the `average_hash` values of the two images. The hash is 64 bits long, so the maximum distance is 64 and the difference changes in steps of 1.5625% (1/64).
 
-When comparing different images, I noticed that images that are very similar usually have a deviation of less than 5%. Therefore I added the parameter -s -similar which only outputs images which have a calculated deviation of 5%. You could also use -p5 to get the same result.
+When comparing different images, I noticed that images that are very similar usually have a deviation of less than 5%. Therefore I added the parameter `-s` or `--similar`, which only outputs images with a calculated deviation of up to 5%. You could also use `-p 5` to get the same result.
+
+In the comparison of two specific images, pdiff prints whether the two images are within the specified deviation or different. With `-t`, `-N`, `-H`, `-P` or `-F` the pair is additionally shown in the same layout as in the directory comparison.
 
 ## Pre-Setup
 
@@ -186,7 +188,7 @@ git config --global user.email "your@email-address.com"
 There are some modules that need to be installed additionally. The other modules used by pdiff should already have been set up by the Python installation.
 
 ```
-pip3 install Image imagehash futures tabulate
+pip3 install Pillow imagehash tabulate
 ```
 
 ```
@@ -238,8 +240,8 @@ options:
   -i INPUT [INPUT ...], --input INPUT [INPUT ...]
                         Path to a directory or to two image files
   -p PERCENT, --percent PERCENT
-                        Percentage of maximum deviation that is considered identical (e.g., -p 80 means 20% deviation allowed)
-  -s, --similar         Only print images with up to 5% difference
+                        Maximum difference in percent for an image pair to be reported (e.g., -p 10 reports pairs that differ by at most 10%; default: 100 = report all pairs)
+  -s, --similar         Only report images with up to 5% difference (same as -p 5)
   -o OUTPUT OUTPUT, --output OUTPUT OUTPUT
                         Output format and file, e.g., "-o html output.html" or "-o csv output.csv" or "-o json output.json"
   -t, --table           Display comparison results as a text table
@@ -262,31 +264,31 @@ You can now use the script as follows.
 Make sure that the images are located in the specified directory and that the image formats are also supported by pdiff. See supported images formats 
 
 ```
-pdiff -i /path/to/directory -p 80
+pdiff -i /path/to/directory -p 20
 ```
 
 ### For a direct comparison of two image files
 
 ```
-pdfiff -i image1.jpg image2.png -p 98
+pdiff -i image1.jpg image2.png -p 2
 ```
 
 ### For a comparison of several images in a directory where only images that are as similar as possible are output.
 
 ```
-pdfiff -i /path/to/image-directory -s
+pdiff -i /path/to/image-directory -s
 ```
 
-Without parameter -p wich means it is using the default value (100)
+Without parameter -p, which means the default value (100) is used and all pairs are listed
 
 ```
-pdfiff -i image1.jpg image2.png 
+pdiff -i image1.jpg image2.png 
 ```
 
 or
 
 ```
-pdfiff -i /path/to/image-directory 
+pdiff -i /path/to/image-directory 
 ```
 
 Try html a report, only similar images

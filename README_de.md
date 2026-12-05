@@ -157,11 +157,13 @@ Zusätzliche Hash-Funktionen Je nach Betriebssystem und verfügbaren OpenSSL-Bib
 
 ## Benutzerdefinierte Toleranz
 
-Der Parameter -p oder --percent gibt an, um wie viel Prozent die Bilder maximal abweichen dürfen, damit sie noch als „identisch“ gelten. Der Standardwert ist 100, was bedeutet, dass jede Abweichung als Unterschied zählt. Wenn Sie den Wert -p nicht angeben.
+Der Parameter `-p` oder `--percent` gibt die maximale Abweichung in Prozent an, bis zu der ein Bildpaar ausgegeben wird. Der Standardwert ist 100, das heißt, es werden alle Paare aufgelistet, sortiert nach ihrer Abweichung. Mit `-p 10` werden zum Beispiel nur Paare angezeigt, die sich um höchstens 10 % unterscheiden; `-p 0` zeigt nur Paare mit identischem Hash.
 
-Die maximale Abweichung (max_difference) wird anhand des angegebenen Prozentsatzes berechnet. Die maximale Hamming-Distanz für den average_hash beträgt 64 (da der Hash 64 Bit lang ist). Wenn z.B. -p 80 angegeben wird, bedeutet dies, dass ein Unterschied von bis zu 20 % des Maximalwerts (d. h. bis zu 12,8) noch als identisch angesehen wird.
+Die Abweichung ist die Hamming-Distanz zwischen den `average_hash`-Werten der beiden Bilder. Der Hash ist 64 Bit lang, die maximale Distanz beträgt also 64, und die Abweichung ändert sich in Schritten von 1,5625 % (1/64).
 
-Beim Vergleich verschiedener Bilder habe ich festgestellt, dass Bilder, die sich sehr ähnlich sind, in der Regel eine Abweichung von weniger als 5 % aufweisen. Deshalb habe ich den Parameter -s -simular hinzugefügt, der nur Bilder ausgibt, die eine berechnete Abweichung von 5% haben. Sie können auch -p5 verwenden, um das gleiche Ergebnis zu erhalten.
+Beim Vergleich verschiedener Bilder habe ich festgestellt, dass Bilder, die sich sehr ähnlich sind, in der Regel eine Abweichung von weniger als 5 % aufweisen. Deshalb habe ich den Parameter `-s` bzw. `--similar` hinzugefügt, der nur Bilder ausgibt, die eine berechnete Abweichung von höchstens 5 % haben. Sie können auch `-p 5` verwenden, um das gleiche Ergebnis zu erhalten.
+
+Beim Vergleich zweier bestimmter Bilder gibt pdiff aus, ob die beiden Bilder innerhalb der angegebenen Abweichung liegen oder unterschiedlich sind. Mit `-t`, `-N`, `-H`, `-P` oder `-F` wird das Paar zusätzlich in derselben Darstellung wie beim Verzeichnisvergleich ausgegeben.
 
 ## Pre-Setup
 
@@ -189,7 +191,7 @@ git config --global user.email "deine@email-adresse.com"
 Es gibt einige Module, die zusätzlich installiert werden müssen. Die anderen von pdiff verwendeten Module sollten bereits durch die Python-Installation eingerichtet worden sein.
 
 ```
-pip3 install Image imagehash futures tabulate
+pip3 install Pillow imagehash tabulate
 ```
 
 ```
@@ -243,8 +245,8 @@ options:
   -i INPUT [INPUT ...], --input INPUT [INPUT ...]
                         Path to a directory or to two image files
   -p PERCENT, --percent PERCENT
-                        Percentage of maximum deviation that is considered identical (e.g., -p 80 means 20% deviation allowed)
-  -s, --similar         Only print images with up to 5% difference
+                        Maximum difference in percent for an image pair to be reported (e.g., -p 10 reports pairs that differ by at most 10%; default: 100 = report all pairs)
+  -s, --similar         Only report images with up to 5% difference (same as -p 5)
   -o OUTPUT OUTPUT, --output OUTPUT OUTPUT
                         Output format and file, e.g., "-o html output.html" or "-o csv output.csv" or "-o json output.json"
   -t, --table           Display comparison results as a text table
@@ -267,31 +269,31 @@ Sie können das Skript nun wie folgt verwenden.
 Stellen Sie sicher, dass sich die Bilder im angegebenen Verzeichnis befinden und dass die Bildformate auch von pdiff unterstützt werden. Siehe Unterstützte Bildformate 
 
 ```
-pdiff -i /pfad/zum/bild-verzeichnis -p 80
+pdiff -i /pfad/zum/bild-verzeichnis -p 20
 ```
 
 ### Für einen direkten Vergleich von zwei Bilddateien
 
 ```
-pdfiff -i bild1.jpg bild2.png -p 98
+pdiff -i bild1.jpg bild2.png -p 2
 ```
 
 ### Für einen Vergleich mehrerer Bilder in einem Verzeichnis, bei dem nur Bilder ausgegeben werden, die sich so ähnlich wie möglich sind.
 
 ```
-pdfiff -i /pfad/zum/bild-verzeichnis -s
+pdiff -i /pfad/zum/bild-verzeichnis -s
 ```
 
-Ohne den Parameter -p, d.h. es wird der Standardwert (100) verwendet.
+Ohne den Parameter -p, d.h. es wird der Standardwert (100) verwendet und alle Paare werden aufgelistet.
 
 ```
-pdfiff -i bild1.jpg bild2.png 
+pdiff -i bild1.jpg bild2.png 
 ```
 
 oder
 
 ```
-pdfiff -i /pfad/zum/bild-verzeichnis
+pdiff -i /pfad/zum/bild-verzeichnis
 ```
 
 Erstellen eines html-Berichts, mit nur ähnlichen Bildern oder geringen Abweichungen.
