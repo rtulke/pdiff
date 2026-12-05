@@ -348,7 +348,7 @@ class ImageComparator:
             avg_time = total_comparison_time / num_comparisons
             print(f"\n--- Statistics ---")
             print(f"Total time for comparing all images: {total_comparison_time:.4f} seconds")
-            print(f"Average time per comparison: {avg_time:.4f} seconds")
+            print(f"Average time per comparison: {avg_time:.6f} seconds")
             print(f"Total number of comparisons: {num_comparisons}")
         else:
             print("\nNo comparisons made.")

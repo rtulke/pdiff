@@ -110,15 +110,24 @@ Verringerung des Speicherplatzes in einer Datenbank durch Erkennung bereits vorh
 - Statistische Ausgabe für Vergleiche (Leistung, Anzahl der Vergleiche, usw.)
 - Unterstützung für verschiedene Hash-Algorithmen (MD5, SHA256, etc.)
 
-## 160.000
+## Performance
 
-Mit pdiff können bis zu 160.000 Bildpaare in einer Stunde verglichen werden.
+Jedes Bild wird nur einmal eingelesen und gehasht; danach werden nur noch die 64-Bit-Hashes verglichen. Die Laufzeit hängt deshalb vor allem von der Anzahl und Größe der Bilder ab, nicht von der Anzahl der Bildpaare.
+
+In einem Test wurden 1.000 Full-HD-JPEG-Bilder (499.500 Bildpaare) in etwa 2 Sekunden verglichen.
 
 Getestet mit:
-- 4 GB RAM
-- 2x vCPU (Apple ARM M3)
-- Debian GNU/Linux v12
+- Apple M4 (10 Kerne)
+- macOS 15
+- Python 3.12
 
+## Tests
+
+Die Tests erzeugen ihre eigenen Beispielbilder und benötigen nur die oben genannten Module.
+
+```
+python3 -m unittest discover tests
+```
 
 ## Unterstützte Formate
 
@@ -193,6 +202,8 @@ Es gibt einige Module, die zusätzlich installiert werden müssen. Die anderen v
 ```
 pip3 install Pillow imagehash tabulate
 ```
+
+Nach dem Klonen des Repositorys können sie auch mit `pip3 install -r requirements.txt` installiert werden.
 
 ```
 mkdir -p ~/dev/
